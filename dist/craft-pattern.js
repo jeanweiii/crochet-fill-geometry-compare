@@ -63,7 +63,8 @@ function craftPatternText(text, options) {
   if (plan.sewing.length) result.push('', '收尾接合：', ...plan.sewing.map(([a,b]) => a + ' 與 ' + b + ' 接合。'));
   result.push('', '封口前填入本組指定重量。特殊接合與併針保留原始指令供核對；手作轉譯尚未經實物驗證。');
   const output = result.filter((line,i)=>line || result[i-1] !== '').join('\n');
-  return typeof FillI18n !== 'undefined' ? FillI18n.translateLines(output) : output;
+  const localized = typeof FillI18n !== 'undefined' ? FillI18n.translateLines(output) : output;
+  return localized.replace(/第(\d+)段/g, 'ROW R$1');
 }
 function renderCraftPattern(text, options) {
   const plan=craftPattern(text,options),wrapper=document.createElement('div');
@@ -73,13 +74,12 @@ function renderCraftPattern(text, options) {
   wrapper.append(note);
   if(plan.magicRequested && !plan.magicCount){const p=document.createElement('p');p.className='note';p.textContent='此起始段無法安全轉成魔術環，保留原鎖針起針。';wrapper.append(p)}
   const table=document.createElement('table'),head=table.createTHead().insertRow();
-  for(const title of ['操作段','鉤織指令','生成針目數']){const th=document.createElement('th');th.textContent=title;head.append(th)}
+  for(const title of ['ROW','鉤織指令','生成針目數']){const th=document.createElement('th');th.textContent=title;head.append(th)}
   const body=table.createTBody();
-  for(const row of plan.rows){const tr=body.insertRow();tr.insertCell().textContent='第'+row.row+'段';
+  for(const row of plan.rows){const tr=body.insertRow();tr.insertCell().textContent='ROW R'+row.row;
     const cell=tr.insertCell();cell.textContent=row.instruction;
     if(row.steps.length || row.notes.length){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='逐項操作說明';details.append(summary);
       const list=document.createElement('ol');for(const step of row.steps){const li=document.createElement('li');li.textContent=step;list.append(li)}details.append(list);
-      if(row.operations.some(op => op.kind === 'anchor' || op.kind === 'stitch' && op.legs.length > 2))details.open=true;
       for(const text of row.notes){const p=document.createElement('p');p.textContent=text;details.append(p)}cell.append(details)}
     tr.insertCell().textContent=row.count??'需核對接針';
   }
@@ -97,3 +97,4 @@ function renderCraftPattern(text, options) {
   return wrapper;
 }
 if(typeof module!=='undefined')module.exports={craftPattern,craftPatternText};
+

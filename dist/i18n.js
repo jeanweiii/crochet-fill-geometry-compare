@@ -241,7 +241,7 @@
 
   function translate(source) {
     source = String(source);
-    if (language !== 'en') return source;
+    if (language !== 'en') return source.replace(/第(\d+)段/g, 'ROW R$1');
     const trimmed = source.trim();
     if (!trimmed) return source;
     let result = english[trimmed];
@@ -255,6 +255,7 @@
       result = trimmed;
       for (const [pattern, replacement] of craftRules) result = result.replace(pattern, replacement);
     }
+    result = result.replace(/\b[Ss]egment (\d+)/g, 'ROW R$1').replace(/第(\d+)段/g, 'ROW R$1');
     result = result.replace(/\b1 path segments\b/g, '1 path segment').replace(/\b1 existing stitches\b/g, '1 existing stitch');
     return source.slice(0, source.indexOf(trimmed)) + result.trimEnd() + source.slice(source.indexOf(trimmed) + trimmed.length);
   }
@@ -310,3 +311,4 @@
     applyLanguage(language, false);
   });
 })();
+
