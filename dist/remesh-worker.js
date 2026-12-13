@@ -1,4 +1,5 @@
-import init, {WasmRemeshSession} from './crochet_remesh_wasm.js';
+import {buildRemeshConfig} from './remesh-config.mjs';
+import init, {WasmRemeshSession} from './vendor/crochet_remesh_wasm.js';
 
 self.onmessage = async ({data: {blob, stitchMm, settings = {}}}) => {
   try {
@@ -6,7 +7,7 @@ self.onmessage = async ({data: {blob, stitchMm, settings = {}}}) => {
     const session = new WasmRemeshSession();
     const mesh = session.prepare_stl(new Uint8Array(await blob.arrayBuffer()));
     if (!(mesh.diag > 0) || !(mesh.scale > 0)) throw Error('STL 的尺寸無法正規化。');
-    const config = {...session.load_default_config(), ...settings, auto_l: false, l: stitchMm * mesh.scale};
+    const config = buildRemeshConfig(session.load_default_config(), settings, stitchMm * mesh.scale);
     session.run_remesh(mesh.mesh_id, JSON.stringify(config));
     const {pattern_json: json, gltf, bin} = session.load_outputs(mesh.mesh_id);
     const pattern = JSON.parse(json);

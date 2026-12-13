@@ -1,0 +1,37 @@
+COLOR: rgb(255,88,153)
+DEF:scdec=&scdec^:B~::B-1-!
+DEF:hdcdec=&hdcdec^:B~::B-1.5-!
+DEF:ssdec=&ssdec^:B~::B-0.5-!
+DEF:dcdec=&dcdec^:B~::B-2-!
+DEF:trdec=&trdec^:B~::B-2.5-!
+DEF:dtrdec=&dtrdec^:B~::B-3-!
+DEF: scinc=sc@[@]
+DEF: ssinc=ss@[@]
+DEF: hdcinc=hdc@[@]
+DEF: dcinc=dc@[@]
+DEF: trinc=tr@[@]
+DEF: dtrinc=dtr@[@]
+DEF: start_at=&start_at^A(start):B~A-B::!-skip-A;B-0.0001-A
+ch
+ch,sc4inc
+sc3inc,sc2inc,sc2inc,sc2inc,sc2inc
+sc,sc2inc,2sc,sc2inc,sc,sc2inc,2sc,sc2inc,sc
+sc,sc2inc,4sc,sc2inc,2sc,sc2inc,5sc
+sc,sc2inc,6sc,sc2inc,9sc
+2sc,sc2inc,3sc,sc2tog,sc,sc2inc,10sc
+5sc,sc2tog,6sc,sc2inc,sc2tog,5sc
+4sc,sc2tog,9sc,sc2tog,3sc
+9sc,(sc).Z[0],((sc).T[1]).Z[2],3sc,sc2tog,2sc
+(sc).S[1],(sc).Z[3],((sc).Z[1]).FL[0,0],sc,sc2tog,sc2tog,2sc,(scdec)@FL[0,0],3scdec
+COLOR: rgb(27,236,58)
+start_at@S[1],(sc)@T[1],scdec,sc6tog
+#Sewing together
+
+COLOR: magenta
+DEF: ss0=&ss0^:B~::B-0.500000-!
+DEF: ss1=&ss1^A(ss2tog):B~A-B::!-1-A;B-0.500000-A
+DEF: ss1start=&start_at^A(hidden):B~A-B::!-skip-A;B-0.500000-A
+
+#Zips/Caps
+(ss1start)@Z[0],(ss0)@Z[1]
+(ss1start)@Z[2],(ss0)@Z[3]

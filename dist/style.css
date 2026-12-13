@@ -39,3 +39,26 @@ td { font-variant-numeric: tabular-nums; }
 .comparison [hidden] { display: none; }
 .pattern details { margin: 8px 0 12px; padding: 10px; }
 .pattern textarea { margin-top: 8px; }
+
+.pattern-rows{overflow-x:auto}.pattern-rows table{width:100%;border-collapse:collapse;font-size:1rem}.pattern-rows th,.pattern-rows td{padding:.7rem;text-align:left;border-bottom:1px solid #ccd9d2;vertical-align:top}.pattern-rows th:first-child{min-width:5rem}.pattern-rows td:nth-child(2){overflow-wrap:anywhere}.pattern-rows th:last-child{min-width:6rem}
+
+.pattern{display:grid;grid-template-rows:auto auto 1fr auto auto;align-content:start}
+.pattern-rows{align-self:start}
+.pattern-downloads{display:flex;flex-wrap:wrap;gap:8px}
+@supports(grid-template-rows:subgrid){
+  .pattern{grid-template-rows:subgrid;grid-row:span 5}
+}
+
+.view-actions{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px}.view-actions button{font:inherit;padding:6px 10px;border:1px solid #9cb8ae;border-radius:8px;cursor:pointer;background:#fff}.view-actions button[aria-pressed=true]{background:#204a54;color:#fff;border-color:#204a54}
+
+/* Language controls and layouts that accommodate longer English labels. */
+.language-switch{display:flex;justify-content:flex-end;gap:4px;margin-bottom:16px}
+.language-switch button{padding:7px 15px;border:1px solid #9cb8ae;border-radius:8px;background:#fff;color:#233630;cursor:pointer;font-size:1rem}
+.language-switch button[aria-pressed=true]{background:#17624f;color:#fff;border-color:#17624f}
+.language-switch button:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #26798b;outline-offset:3px}
+.controls{min-width:0}.controls select{max-width:100%;width:100%;margin:6px 0 12px;white-space:normal}
+.controls .readings div{flex-wrap:wrap;gap:4px 12px}.controls .readings dd{margin-left:auto}
+.file-picker{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:6px 0 14px}
+.file-picker [hidden]{display:none}.file-picker span{max-width:100%;overflow-wrap:anywhere;font-size:14px}
+.experiment-fields>label{max-width:100%}.experiment-fields select{max-width:100%}
+@media(max-width:660px){.language-switch{margin-bottom:12px}.experiment-actions button{max-width:100%;text-align:left}h1{overflow-wrap:anywhere}}

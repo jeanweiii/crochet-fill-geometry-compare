@@ -21,7 +21,8 @@ function createRemeshComparison() {
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
 
     function project(mesh) {
-      return mesh.vertices.map(([x, y, z]) => {
+      return mesh.vertices.map(vertex => {
+        const [x, y, z] = orientForDisplay(vertex);
         const depth = sy * x + cy * y;
         return [width / 2 + scale * (cy * x - sy * y),
           height / 2 - scale * (cp * z - sp * depth), cp * depth + sp * z];
@@ -126,12 +127,12 @@ function createRemeshComparison() {
     el('mesh-mode').setAttribute('aria-pressed', String(!isOverlay));
     el('overlay-mode').setAttribute('aria-pressed', String(isOverlay));
     for (const {group, panel} of views) panel.hidden = !meshes.has(group);
-    el('comparison-context').textContent = meshes.size
+    uiText(el('comparison-context'), meshes.size
       ? `預定填充 ${Number(mass.toFixed(2))} g／組 · 針目間距 ${(a ?? b).stitchMm.toFixed(2)} mm · 填充前的生成織面`
-      : '';
-    el('compare-help').textContent = isOverlay
+      : '');
+    uiText(el('compare-help'), isOverlay
       ? '以兩組外接範圍的中心對齊。彩色邊緣代表該視角下只有其中一組覆蓋的區域。'
-      : '兩窗共用毫米比例與視角。拖曳任一模型或用方向鍵旋轉。虛線標示接合處。';
+      : '兩窗共用毫米比例與視角。拖曳任一模型或用方向鍵旋轉。虛線標示接合處。');
     const measures = el('compare-measures');
     measures.replaceChildren();
     const rows = [['織面數', a?.faces, b?.faces, 0, ''],
@@ -140,16 +141,16 @@ function createRemeshComparison() {
       const row = measures.insertRow();
       const name = document.createElement('th');
       name.scope = 'row';
-      name.textContent = label;
+      uiText(name, label);
       row.append(name);
       const formatValue = value => value.toLocaleString('zh-TW', {
         minimumFractionDigits: decimals, maximumFractionDigits: decimals
       }) + unit;
-      row.insertCell().textContent = left === undefined ? '—' : formatValue(left);
-      row.insertCell().textContent = right === undefined ? '—' : formatValue(right);
+      uiText(row.insertCell(), left === undefined ? '—' : formatValue(left));
+      uiText(row.insertCell(), right === undefined ? '—' : formatValue(right));
       const difference = both ? Number((right - left).toFixed(decimals)) : 0;
       const percentage = both && !unit && left ? '（' + ((right - left) / left * 100).toFixed(1) + '%）' : '';
-      row.insertCell().textContent = both ? (difference > 0 ? '+' : '') + formatValue(difference) + percentage : '—';
+      uiText(row.insertCell(), both ? (difference > 0 ? '+' : '') + formatValue(difference) + percentage : '—');
     }
     schedule();
   }
@@ -185,6 +186,7 @@ function createRemeshComparison() {
       rotate(...movement);
     });
   }
+  document.addEventListener('view-orientation-change', schedule);
   angle.addEventListener('change', () => {
     if (angles[angle.value]) [yaw, pitch] = angles[angle.value];
     schedule();
@@ -193,7 +195,7 @@ function createRemeshComparison() {
   el('overlay-mode').onclick = () => { isOverlay = true; update(); };
 
   return {
-    set(group, result, grams) {
+    set(group, result, grams, defer = false) {
       const minimum = [Infinity, Infinity, Infinity], maximum = [-Infinity, -Infinity, -Infinity];
       for (const vertex of result.vertices) {
         vertex.forEach((value, axis) => {
@@ -206,8 +208,9 @@ function createRemeshComparison() {
       const vertices = result.vertices.map(vertex => vertex.map((value, axis) => value - center[axis]));
       meshes.set(group, {...result, size, vertices});
       mass = grams;
-      update();
+      if (!defer) update();
     },
+    flush() { update(); cancelAnimationFrame(frame); draw(); },
     remove(group) { meshes.delete(group); update(); },
     clear() { meshes.clear(); update(); }
   };

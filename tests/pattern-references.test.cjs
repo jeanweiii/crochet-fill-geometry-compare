@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');
+const {parseStitchReference:parse,patternRows:rows,sewingPairs}=require('../dist/pattern-rows.js');
+assert.deepEqual(parse('((scinc).Z[5]).FL[0,2]'),{core:'scinc',references:[{kind:'label',name:'Z[5]'},{kind:'label',name:'FL[0,2]'}]});
+assert.deepEqual(parse('(scdec)@FL[0,1]'),{core:'scdec',references:[{kind:'attach',name:'FL[0,1]'}]});
+const text='ch\nch,sc4inc\n(sc).FL[0,0],scinc,sc\n(sc)@FL[0,0],scdec\n#Sewing together\n#Zips/Caps\n(ss1start)@Z[0],(ss0)@Z[1]';
+const r=rows(text);assert.equal(r.length,4);assert.equal(r[2].count,3);assert.equal(r[3].count,1);
+assert(r[3].notes.some(s=>s.includes('R3')));assert(r[2].instruction.includes('FL[0,0]'));
+assert.deepEqual(sewingPairs(text),[['Z[0]','Z[1]']]);
+assert.equal(rows('5sc,scdec')[0].count,5);assert.equal(rows('sc2tog')[0].count,1);
+assert.equal((rows('(3sc).Z[0],scdec')[0].instruction.match(/Z\[0\]/g)||[]).length,1);
+console.log('PASS: nested labels, explicit attachments, macro extra stitch, headless decrease and sewing endpoints.');

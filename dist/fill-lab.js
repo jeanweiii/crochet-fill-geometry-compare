@@ -1,18 +1,34 @@
 const el = id => document.getElementById(id);
+const uiText = (node, text) => {
+  if (typeof FillI18n !== 'undefined') FillI18n.text(node, text);
+  else node.textContent = text;
+};
+el('choose-file').addEventListener('click', () => el('file').click());
 const density = 0.025;
 const canvas = el('view');
 const ctx = canvas.getContext('2d');
+let meshBasis;
+let displayFlipped = false;
 let mesh, source, yaw = 0.45, pitch = 0.24, drag;
 
+function orientForDisplay([x, y, z]) {
+  return displayFlipped ? [x, -y, -z] : [x, y, z];
+}
+function setDisplayFlipped(value) {
+  displayFlipped = Boolean(value);
+  for (const id of ['flip-display', 'flip-comparison']) el(id).setAttribute('aria-pressed', String(displayFlipped));
+  scheduleRender();
+  document.dispatchEvent(new Event('view-orientation-change'));
+}
+for (const id of ['flip-display', 'flip-comparison']) {
+  el(id).addEventListener('click', () => setDisplayFlipped(!displayFlipped));
+}
+
+function currentStiffness() {
+  return el('response-model').value === 'legacy' ? 1 : sphereReferenceStiffness;
+}
 function equilibrium(ratio, axisWeights) {
-  let low = 0, high = Math.max(0, ratio - 1);
-  for (let i = 0; i < 40; i++) {
-    const load = (low + high) / 2;
-    if (load < ratio - Math.exp(load)) low = load;
-    else high = load;
-  }
-  const load = (low + high) / 2;
-  return axisWeights.map(weight => Math.exp(load * weight));
+  return forwardFillScales(ratio, axisWeights, currentStiffness());
 }
 
 function sphere() {
@@ -95,7 +111,8 @@ function draw(scales) {
   const w=canvas.width,h=canvas.height;
   const factor=h*0.60/Math.hypot(...mesh.size);
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
-  function project([x,y,z]) {
+  function project(point) {
+    const [x,y,z] = orientForDisplay(point);
     const horizontal=x*cy-y*sy, depth=x*sy+y*cy;
     return [w/2+horizontal*factor,h/2-(z*cp-depth*sp)*factor,depth*cp+z*sp];
   }
@@ -142,31 +159,56 @@ function render() {
   const mass=Number(el('mass').value), ratio=mass/(density*mesh.volume);
   const scales=fillingScales(mass);
   el('grams').value=format(mass)+' g';
-  el('size').textContent=mesh.size.map((x,i)=>format(x*scales[i])).join(' × ')+' cm';
-  el('extension').textContent=scales.map(s=>((s-1)*100).toFixed(1)+'%').join(' × ');
-  el('volume').textContent='+'+((scales.reduce((a,b)=>a*b,1)-1)*100).toFixed(1)+'%';
-  el('state').textContent=mass===0?'空腔':ratio>1?'受壓並撐開外殼':'鬆散填入';
+  uiText(el('size'), mesh.size.map((x,i)=>format(x*scales[i])).join(' × ')+' cm');
+  uiText(el('extension'), scales.map(s=>((s-1)*100).toFixed(1)+'%').join(' × '));
+  uiText(el('volume'), '+'+((scales.reduce((a,b)=>a*b,1)-1)*100).toFixed(1)+'%');
+  uiText(el('state'), mass===0?'空腔':ratio>1?'受壓並撐開外殼':'鬆散填入');
   draw(scales);
 }
 
 function setMesh(raw, factor) {
   meshRevision++;
+  meshBasis = raw;
   mesh={faces:raw.faces,size:raw.size.map(x=>x*factor),volume:raw.volume*factor**3};
   const totalSize = mesh.size.reduce((sum, dimension) => sum + dimension, 0);
   mesh.axisWeights = mesh.size.map(dimension => dimension / totalSize);
   // Drawing takes positions and dimensions in the same unit.
   if (factor!==1) mesh.faces=raw.faces.map(face=>face.map(v=>v.map(x=>x*factor)));
-  const threshold=density*mesh.volume;
-  el('mass').max=threshold*2.5;
-  el('mass').step='any';
-  el('mass').value=0;
-  el('limit').textContent='約 '+format(threshold*2.5)+' g · 展示上限';
-  el('threshold').textContent='估計約 '+format(threshold)+' g 填滿鬆散空間，超過後開始撐開外殼。';
+  el('model-length').value = Number(Math.max(...mesh.size).toFixed(4));
+  updateMassLimits(true);
   el('target-length').value = '';
-  el('export-status').textContent = '可下載目前形狀的兩份完整網格。';
+  uiText(el('export-status'), '可下載目前形狀的兩份完整網格。');
   render();
   updateExperiment();
 }
+
+function updateMassLimits(reset = false) {
+  const threshold = density * mesh.volume;
+  const maxMass = maxCompensationMass(mesh.volume, density, currentStiffness());
+  const integerMax = Math.floor(maxMass + 1e-10);
+  el('mass').max = integerMax;
+  el('mass').step = '1';
+  el('mass').value = reset ? 0 : Math.min(Number(el('mass').value), integerMax);
+  uiText(el('limit'), integerMax + ' g · 模型可反推上限');
+  uiText(el('threshold'), '鬆散填滿門檻約 ' + format(threshold) +
+    ' g，模型反推上限約 ' + format(maxMass) + ' g。此為計算範圍，不代表實際可填容量。');
+  const minimumLength = Math.max(...mesh.size) * Math.cbrt(1 / maxMass);
+  uiText(el('small-model-help'), integerMax < 1
+    ? '目前尺寸沒有可反推的正整數重量。使用 1 g 時，本模型最長邊至少約需 ' +
+      (Math.ceil(minimumLength * 10) / 10) + ' cm。'
+    : '重量維持整數公克；針目間距須沿用實際樣片設定。');
+}
+el('response-model').addEventListener('change', () => {
+  updateMassLimits();
+  render();
+  updateExperiment();
+});
+
+el('resize-model').addEventListener('click', () => {
+  const field = el('model-length');
+  if (!field.reportValidity() || !(field.valueAsNumber > 0)) return;
+  setMesh(meshBasis, field.valueAsNumber / Math.max(...meshBasis.size));
+});
 
 let importer;
 function stopImport() {
@@ -177,47 +219,78 @@ function stopImport() {
   el('file').value = '';
 }
 let currentLabel;
-el('file').addEventListener('change',()=>{
-  const file=el('file').files[0];
+function importStl(file, onReady) {
   if (!file) return;
+  el('selected-file').textContent = file.name;
   stopImport();
   const worker = new Worker('stl-worker.js');
   importer = worker;
   document.dispatchEvent(new Event('experiment-change'));
   el('cancel').hidden = false;
-  el('status').textContent = '正在讀取 STL…';
+  uiText(el('status'), '正在讀取 STL…');
   function fail(message) {
     stopImport();
-    el('status').textContent = currentLabel + '。匯入失敗：' + message;
+    uiText(el('status'), currentLabel + '。匯入失敗：' + message);
   }
   worker.onerror = () => fail('背景處理中止，可能是裝置資源不足。請嘗試簡化 STL。');
   worker.onmessage = ({data}) => {
     if (worker !== importer) return;
     if (data.error) return fail(data.error);
     if (data.progress) {
-      el('status').textContent = '正在檢查網格｜' + data.progress.toLocaleString() + ' 面';
+      uiText(el('status'), '正在檢查網格｜' + data.progress.toLocaleString() + ' 面');
       return;
     }
     stopImport();
     source = {...data, file};
     currentLabel = '目前模型｜' + file.name + '（' + data.count.toLocaleString() + ' 面）';
-    el('status').textContent = currentLabel;
+    uiText(el('status'), currentLabel);
+    const easyBearHead = /^Easy_Bear_Head_40mm/i.test(file.name);
+    if (easyBearHead) {
+      el('stitch-policy').value = 'single';
+      el('seed-mode').value = 'magic_ring';
+      el('allow-slip').checked = false;
+    }
+    setDisplayFlipped(easyBearHead);
     setMesh(source,Number(el('unit').value));
+    onReady?.();
   };
   const memory = navigator.deviceMemory || 4;
   worker.postMessage({file, preview: Math.min(24000, memory * 3000)});
+}
+el('file').addEventListener('change', () => importStl(el('file').files[0]));
+
+el('load-bear').addEventListener('click', async () => {
+  const button = el('load-bear');
+  button.disabled = true;
+  try {
+    const response = await fetch('models/Teddy_Bear_63mm.stl');
+    if (!response.ok) throw Error('模型下載失敗，請重試或手動匯入。');
+    el('unit').value = '0.1';
+    importStl(new File([await response.blob()], 'Teddy_Bear_63mm.stl'), () => {
+      el('link-preview').checked = true;
+      el('mass').value = '1';
+      render();
+      updateExperiment();
+    });
+  } catch (error) {
+    uiText(el('status'), error.message);
+  } finally {
+    button.disabled = false;
+  }
 });
 el('cancel').addEventListener('click',()=>{
   stopImport();
-  el('status').textContent = currentLabel + '。已取消匯入。';
+  uiText(el('status'), currentLabel + '。已取消匯入。');
 });
 el('unit').addEventListener('change',()=>{if(source) setMesh(source,Number(el('unit').value));});
 function selectShape() {
   stopImport();
+  setDisplayFlipped(false);
   source=null;
+  el('selected-file').textContent = '';
   const shape = el('shape').value;
   currentLabel='目前模型｜'+shapes[shape];
-  el('status').textContent=currentLabel;
+  uiText(el('status'), currentLabel);
   yaw=.45;pitch=.24;setMesh(preset(shape),1);
 }
 el('shape').addEventListener('change',selectShape);
@@ -254,42 +327,48 @@ function updateExperiment() {
   const mass = linked ? Number(el('mass').value) : massField.valueAsNumber;
   el('manual-fields').hidden = linked;
   el('linked-mass').hidden = !linked;
-  el('linked-mass').textContent = '兩組各填 ' + format(mass) + ' g。A 沿用原始模型尺寸，B 依相同克數反推。上方模型顯示 A 填充後的預測。';
+  uiText(el('linked-mass'), '兩組各填 ' + format(mass) + ' g。A 沿用原始模型尺寸，B 依相同克數反推。上方模型顯示 A 填充後的預測。');
   const scale = linked ? 1 : targetLength / actualLength;
   const targetScales = [scale, scale, scale];
   const size = mesh.size.map(length => length * scale);
   const volume = mesh.volume * scale ** 3;
   const valid = (linked || !targetField.validity.badInput) && scale > 0 &&
-    Number.isFinite(volume) && volume > 0 && Number.isFinite(mass) && mass >= 0;
-  const inverse = valid ? inverseFill(size, volume, mass, density) : null;
+    Number.isFinite(volume) && volume > 0 && Number.isInteger(mass) && mass >= 0;
+  const stiffness = currentStiffness();
+  const inverse = valid ? inverseFill(size, volume, mass, density, stiffness) : null;
   const emptyScales = inverse?.map((value, axis) => value * targetScales[axis]);
-  experiment = {valid, targetScales, emptyScales, mass};
+  experiment = {valid, targetScales, emptyScales, mass, stiffness};
+  uiText(el('model-response'), el('response-model').value === 'legacy'
+    ? '原示範參數；尚未校正。'
+    : '採用球體資料估計的有效外殼剛度。此估計也可能包含針目間距與織圖誤差；小熊與其他形狀尚待實物驗證。');
   document.dispatchEvent(new Event('experiment-change'));
   const dimensions = axes => axes.map(format).join(' × ') + ' cm';
-  el('target-size').textContent = valid ? dimensions(size) : '—';
-  el('empty-size').textContent = emptyScales ? dimensions(mesh.size.map((x, i) => x * emptyScales[i])) : '—';
+  uiText(el('target-size'), valid ? dimensions(size) : '—');
+  uiText(el('empty-size'), emptyScales ? dimensions(mesh.size.map((x, i) => x * emptyScales[i])) : '—');
   function filledDimensions(emptySize, emptyVolume) {
     const totalLength = emptySize.reduce((sum, length) => sum + length, 0);
     const weights = emptySize.map(length => length / totalLength);
     const scales = equilibrium(mass / (density * emptyVolume), weights);
     return dimensions(emptySize.map((length, axis) => length * scales[axis]));
   }
-  el('target-filled').textContent = valid ? filledDimensions(size, volume) : '—';
+  uiText(el('target-filled'), valid ? filledDimensions(size, volume) : '—');
   const emptyVolume = inverse?.reduce((value, axisScale) => value * axisScale, volume);
   const emptySize = inverse?.map((axisScale, axis) => size[axis] * axisScale);
-  el('empty-filled').textContent = emptySize ? filledDimensions(emptySize, emptyVolume) : '—';
+  uiText(el('empty-filled'), emptySize ? filledDimensions(emptySize, emptyVolume) : '—');
   el('export-target').disabled = !valid || !!exportJob;
   el('export-empty').disabled = !inverse || !!exportJob;
   if (!valid) {
-    el('experiment-result').textContent = '請輸入正的成品尺寸及非負的棉花重量。';
+    uiText(el('experiment-result'), '請輸入大於 0 的成品尺寸，以及 0 或正整數的棉花重量（g）。');
   } else if (!inverse) {
-    const maxMass = density * volume * (1 + 1 / Math.E);
-    el('experiment-result').textContent = '此重量超過目前模型的可反推範圍（約 ' + format(maxMass) + ' g）。請降低重量或調整成品尺寸。';
+    const maxMass = maxCompensationMass(volume, density, stiffness);
+    uiText(el('experiment-result'), '此重量超過 B 的可反推範圍。請將重量降至 ' + Math.floor(maxMass) +
+      ' g 以下或調大目標尺寸。仍可單獨生成 A。');
+
   } else if (inverse.every(x => x === 1)) {
-    el('experiment-result').textContent = '此重量下模型未預測外殼伸長，因此 A 與 B 的尺寸相同。';
+    uiText(el('experiment-result'), '此重量下模型未預測外殼伸長，因此 A 與 B 的尺寸相同。');
   } else {
-    el('experiment-result').textContent = '空殼尺寸相對於目標縮小 ' +
-      inverse.map(x => ((1 - x) * 100).toFixed(1) + '%').join(' × ') + '（X × Y × Z）。';
+    uiText(el('experiment-result'), '空殼尺寸相對於目標縮小 ' +
+      inverse.map(x => ((1 - x) * 100).toFixed(1) + '%').join(' × ') + '（X × Y × Z）。');
   }
 }
 function presetFile(faces, name) {
@@ -309,22 +388,22 @@ function presetFile(faces, name) {
 
 function meshInput(compensated) {
   const file = source?.file ?? presetFile(mesh.faces, el('shape').value);
-  const unitToMillimeters = source?.file ? Number(el('unit').value) * 10 : 10;
+  const unitToMillimeters = source?.file ? Math.max(...mesh.size) / Math.max(...source.size) * 10 : 10;
   const axes = compensated ? experiment.emptyScales : experiment.targetScales;
   const scales = axes.map(axis => axis * unitToMillimeters);
   return {file, scales, name: file.name.replace(/\.stl$/i, '') +
-    (compensated ? '-B-compensated-mm.stl' : '-A-target-mm.stl')};
+    (compensated ? '-B-' + (experiment.stiffness === 1 ? 'legacy' : 'reference') + '-compensated-mm.stl' : '-A-target-mm.stl')};
 }
 function exportMesh(compensated) {
   if (!experiment.valid || exportJob || (compensated && !experiment.emptyScales)) return;
   const {file, scales, name} = meshInput(compensated);
   const worker = new Worker('export-worker.js');
   exportJob = worker;
-  el('export-status').textContent = '正在準備完整網格…';
+  uiText(el('export-status'), '正在準備完整網格…');
   function finish(message) {
     worker.terminate();
     exportJob = null;
-    el('export-status').textContent = message;
+    uiText(el('export-status'), message);
     updateExperiment();
   }
   worker.onerror = () => finish('匯出中止，請嘗試簡化 STL 網格後再試。');

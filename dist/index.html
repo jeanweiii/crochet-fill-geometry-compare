@@ -1,0 +1,121 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>填充補償織圖實驗｜A／B 幾何比較</title>
+<link rel="stylesheet" href="style.css?v=20261213-bilingual">
+
+</head><body><main><header><nav class="language-switch" aria-label="介面語言"><button type="button" data-language="zh-Hant" aria-pressed="true" lang="zh-Hant" data-locale-ignore>繁中</button><button type="button" data-language="en" aria-pressed="false" lang="en" data-locale-ignore>English</button></nav><h1>填充補償織圖實驗</h1><p>以同一個毫米尺度比較 Remesher 生成的原尺寸與填充補償織面。</p><a class="jump" href="#remesh-title">前往織面比較</a></header>
+<div class="layout"><section class="card view"><div class="eyebrow">模型外殼 · 拖曳旋轉</div>
+<div class="view-actions"><button id="flip-display" type="button" aria-pressed="false">上下翻轉視圖</button><span class="note">只調整預覽方向；織圖沿用原起針方向。</span></div>
+<canvas id="view" width="800" height="600" aria-label="填充前後的三維外殼比較"></canvas>
+<div class="legend"><span>綠色｜目前外殼</span><span>虛線框｜0 g 外接範圍</span></div></section>
+<section class="card controls"><label for="response-model">填充模型</label>
+<select id="response-model" aria-describedby="model-response"><option value="sphere-reference">球體參考參數（新形狀待驗證）</option><option value="legacy">原示範參數</option></select>
+<label for="mass">棉花填充重量</label><output id="grams" for="mass">0 g</output><input id="mass" type="range" min="0" step="1" value="0"><div class="ends"><span>0 g</span><span id="limit"></span></div>
+<dl class="readings"><div><dt>模型尺寸 X × Y × Z</dt><dd id="size"></dd></div><div><dt>各軸伸長率 X × Y × Z</dt><dd id="extension"></dd></div><div><dt>模型體積變化</dt><dd id="volume"></dd></div><div><dt>填充狀態</dt><dd id="state"></dd></div></dl>
+<p class="note" id="threshold"></p>
+<label for="model-length">模型最長邊（cm）</label><input id="model-length" type="number" min="0.1" step="any"><button id="resize-model" type="button">套用尺寸</button>
+<p class="note" id="small-model-help">等比例調整模型尺寸，填充重量維持整數公克。</p>
+<button id="load-bear" type="button">載入 63 mm 小熊／1 g</button>
+<div class="import"><label for="file">匯入 STL</label><div class="file-picker"><button id="choose-file" type="button">選擇 STL 檔案</button><span id="selected-file" data-locale-ignore></span><input id="file" type="file" accept=".stl" hidden></div><label for="unit">STL 單位</label> <select id="unit"><option value="0.1">毫米</option><option value="1">公分</option><option value="2.54">英吋</option></select> <label for="shape">內建形狀</label> <select id="shape"><option value="sphere">球形</option><option value="capsule">膠囊形</option><option value="pear">梨形</option><option value="box">長方體</option><option value="ellipsoid">橢球形</option><option value="torus">環形</option></select> <button id="cancel" type="button" hidden>取消匯入</button> <button id="reset" type="button">回到球體</button><p class="note" id="status" role="status"></p></div></section></div>
+<p class="note">畫面顯示外殼形變。檔案在瀏覽器內讀取。請使用封閉、無自交的外殼，並選對 STL 單位。匯入在背景執行。大型網格會使用抽樣預覽，尺寸與體積仍取自完整網格。</p>
+<section class="card experiment" aria-labelledby="experiment-title">
+<h2 id="experiment-title">產生織圖前的尺寸補償</h2>
+<label><input id="link-preview" type="checkbox" checked style="width:auto;margin-right:8px">沿用匯入模型尺寸及上方棉花重量</label>
+<p id="linked-mass" class="note"></p>
+<div id="manual-fields" hidden><p>用原始模型的比例設定成品尺寸，再依預定棉花克數反推空殼。</p>
+<div class="experiment-fields">
+<div><label for="target-length">成品最長邊（cm）</label><br><input id="target-length" type="number" min="0" step="any" placeholder="沿用目前模型尺寸"></div>
+<div><label for="target-mass">預定棉花重量（整數 g）</label><br><input id="target-mass" type="number" min="0" step="1" value="0"></div>
+</div></div>
+<p id="model-response" class="note"></p>
+<div class="table-wrap"><table>
+<caption>輸入模型尺寸對照（X × Y × Z，cm；未含織面離散誤差）</caption>
+<thead><tr><th scope="col">組別</th><th scope="col">鉤織空殼</th><th scope="col">填充後模型預測</th></tr></thead>
+<tbody>
+<tr><th scope="row">A｜原尺寸</th><td id="target-size"></td><td id="target-filled"></td></tr>
+<tr><th scope="row">B｜填充補償</th><td id="empty-size"></td><td id="empty-filled"></td></tr>
+</tbody>
+</table></div>
+<p id="experiment-result" class="note" role="status"></p>
+<div class="experiment-actions">
+<button id="export-target" type="button" disabled>下載 A｜成品目標 STL</button>
+<button id="export-empty" type="button" disabled>下載 B｜補償 STL</button>
+
+</div>
+<p id="export-status" class="note" role="status">可下載目前形狀的兩份完整網格。</p>
+<p class="note">下載檔以毫米表示。下方會直接使用這兩份網格。補償採各軸整體縮放，目前參數由球體資料估計，新形狀的填充後尺寸仍須量測驗證。</p>
+</section>
+<section class="card experiment" aria-labelledby="remesh-title">
+<h2 id="remesh-title">Remesher 織圖工作台</h2>
+<p>同一個針目間距會套用到兩組。A 以目標尺寸直接鉤織，B 以反推的補償空殼鉤織。兩組完成後填入相同克數，再量測 X、Y、Z。</p>
+<label for="stitch-mm">針目間距（mm）</label><br>
+<input id="stitch-mm" type="number" min="0.1" step="any" value="5" aria-describedby="stitch-help">
+<p class="note">63 mm 小熊／1 g／5 mm 試跑包： <a href="examples/teddy63_1g_sc_first_MR_5mm.zip" download>下載短針優先 A／B</a> · <a href="examples/teddy63_1g_sc_only_MR_5mm.zip" download>下載全短針 A／B</a>。包含 MR 起針與手作 TXT，尚未經小熊實鉤驗證。</p>
+<p class="note" id="stitch-help">使用 Excel 紗線和 3.5 mm 勾針製作短針樣片後，量 10 針的寬度（mm）再除以 10。5 mm 是試跑值。</p>
+<label for="stitch-policy">針法模式</label> <select id="stitch-policy"><option value="single">全短針（本次實驗建議）</option><option value="prefer_sc">短針優先（可能含中長針收尾）</option><option value="original">引擎原設定（可含其他針法）</option></select>
+<p class="note">兩種短針模式都會重新計算織圖。短針優先保留少量其他針法收尾；全短針模式可能增加分段與縫合，兩者仍可能需要多針併一。</p>
+<details class="remesh-settings">
+<summary>進階織圖設定</summary>
+<div class="experiment-fields">
+<label>起針方式 <select id="seed-mode"><option value="magic_ring">Magic ring（魔術環）</option><option value="">引擎預設</option><option value="point">單點／鎖針起針</option><option value="slit_chain">鏈式起針</option></select></label>
+<label>編織方向 <select id="stitch-direction"><option value="">引擎預設</option><option value="ccw">逆時針</option><option value="cw">順時針</option></select></label>
+<label class="check-option"><input id="allow-slip" type="checkbox">允許引拔針</label>
+</div>
+<p class="note">魔術環依起始接針數轉譯；若輸出不符合條件，會保留鎖針並註明。</p>
+</details>
+<div class="experiment-actions">
+<button class="primary" id="remesh-run" type="button" disabled>生成兩組織圖</button>
+<button id="remesh-demo" type="button">試跑 8 cm 球體／8 g</button>
+<button id="remesh-a" type="button" disabled>只生成 A</button>
+<button id="remesh-b" type="button" disabled>只生成 B</button>
+<button id="remesh-cancel" type="button" hidden>停止生成</button>
+</div>
+<p id="remesh-status" class="note" role="status"></p>
+<section id="comparison" class="comparison" hidden aria-labelledby="comparison-title">
+  <h3 id="comparison-title">生成織面的 A／B 比較</h3>
+  <p class="comparison-context" id="comparison-context"></p>
+  <div class="comparison-actions">
+    <button id="mesh-mode" type="button" aria-pressed="true">並排織面</button>
+    <button id="overlay-mode" type="button" aria-pressed="false">投影疊圖</button>
+    <button id="flip-comparison" type="button" aria-pressed="false">上下翻轉視圖</button>
+    <label for="compare-angle">視角</label>
+    <select id="compare-angle"><option value="3d">立體</option><option value="xz">正面 XZ</option><option value="yz">側面 YZ</option><option value="xy">頂視 XY</option><option value="free">自由旋轉</option></select>
+  </div>
+  <div id="comparison-views" class="patterns">
+    <div id="view-a" class="compare-viewport"><h4 class="group-a">A｜原尺寸基準</h4><canvas id="canvas-a" width="720" height="480" tabindex="0" aria-label="A 組織面。用方向鍵可同步旋轉。"></canvas></div>
+    <div id="view-b" class="compare-viewport"><h4 class="group-b">B｜填充補償空殼</h4><canvas id="canvas-b" width="720" height="480" tabindex="0" aria-label="B 組織面。用方向鍵可同步旋轉。"></canvas></div>
+  </div>
+  <div id="overlay-view" class="compare-viewport overlay-viewport" hidden>
+    <div class="projection-key"><span class="group-a">只有 A 的區域</span><span class="group-b">只有 B 的區域</span><span class="overlap-key">重疊區域</span></div>
+    <canvas id="overlay-canvas" width="720" height="480" tabindex="0" aria-label="A 與 B 的投影疊圖。用方向鍵可旋轉。"></canvas>
+  </div>
+  <p id="compare-help" class="note"></p>
+  <div class="table-wrap"><table>
+    <caption>Remesher 輸出量測</caption>
+    <thead><tr><th scope="col">項目</th><th scope="col">A 原尺寸</th><th scope="col">B 補償</th><th scope="col">差值 B − A</th></tr></thead>
+    <tbody id="compare-measures"></tbody>
+  </table></div>
+  <p class="note">尺寸取自生成織面的三軸外接範圍。織面數計算 Remesher 的三角面，可用來對照網格細分程度。最終針數要另看針目指令。</p>
+</section>
+<div id="patterns" class="patterns"></div>
+<details><summary>Remesher 引擎與授權</summary>
+<p class="note">使用 Svetlin Tassev 的 CrochetPARADE Remesher Rust 引擎，透過 WebAssembly 在瀏覽器背景執行。在本站可旋轉生成的織面、查看針目指令和下載結果。實際鉤織前請檢視指令及接合位置。</p>
+<p class="note"><a href="https://github.com/stassev/CrochetPARADE_Remesher">上游專案</a> · <a href="vendor/CrochetPARADE_Remesher-source.tar.gz" download>Remesher 原始碼</a> · <a href="vendor/LICENCE.txt">GPL 授權</a></p>
+</details>
+</section>
+<details><summary>公式怎麼用在這個網站？</summary>
+<p>滑桿提供棉花重量。程式依序算出腔體容量、棉花何時受壓，以及外殼被撐開後的尺寸。</p>
+<ol>
+<li><strong>算起始腔體體積 V₀</strong><p>預設球體的半徑是 4 cm，所以 V₀ = 4πr³ ÷ 3 ≈ 268 cm³。匯入 STL 時，程式先依你選的單位換算成公分，再用封閉網格算體積。網站把這個體積視為起始腔體容量。</p></li>
+<li><strong>用克數估算棉花填滿的門檻</strong><p>鬆散棉花體積 V<sub>free</sub> = m ÷ ρ₀。m 是滑桿選的重量，ρ₀ 是示範用的鬆散堆積密度 0.025 g/cm³。例如 5 g 約佔 200 cm³，小於球體的 268 cm³，所以畫面顯示「鬆散填入」。填滿門檻是 ρ₀ × V₀ ≈ 6.7 g。目前滑桿上限依所選模型的 B 可反推範圍設定，不是建議填充量。</p></li>
+<li><strong>外殼伸長怎麼算？</strong>
+<p>令 r = m ÷ (ρ₀V₀)，L 為三軸對數伸長量的總和，κ 為有效外殼相對剛度。程式解 exp(L) + κL = r；若 r ≤ 1，則 L = 0。κ 越大，同重量下的伸長越少。</p>
+<p>原示範模型使用 κ = 1；球體參考模式用既有球體資料估計 κ ≈ 8.68。這是整體流程的有效參數，可能吸收針目間距、Remesher 與量測誤差，不能解讀為獨立量得的材料彈性係數，也不能保證適用新形狀。</p></li>
+<li><strong>三軸尺寸與反推</strong>
+<p>各軸權重 wᵢ = 該軸空殼尺寸 ÷ 三軸尺寸總和；各軸伸長 sᵢ = exp(Lwᵢ)，填充後尺寸為空殼尺寸乘 sᵢ。畫面、尺寸表與 STL 反推共用同一組 κ，不再額外乘任意補償百分比。</p>
+<p>反推使用 m ÷ (ρ₀V目標) − 1 = κL exp(−L)，取連接零載荷的 L ≤ 1 分支，再迭代求空殼三軸。可反推上限為 ρ₀V目標(1 + κ/e)。這個界限只表示模型求解範圍。</p></li>
+</ol>
+<p><strong>非球形的限制</strong> 三軸權重依外接尺寸分配，尚未辨識小熊頭、耳朵、四肢等局部剛度與填充分布。小模型的毫米級差異也可能在整數針目中消失。請以生成後的織面尺寸與針目指令一併檢查。</p>
+<p><strong>方法來源與適用範圍</strong>　內部壓力與彈性外殼耦合的概念參考 <a href="https://arxiv.org/abs/physics/0407003">Matyka 與 Ollila 的軟體壓力模型</a>。棉花壓縮、密度及外殼模型是本網站的簡化假設；球體參考模式僅用單組球體資料估計有效剛度，未經獨立樣本驗證。非球形的方向權重也是示範假設。模型採各軸全域伸縮，省略局部鼓包、纖維分布、重力及空殼塌陷。實驗時可用同一鉤織樣本逐次加入已秤重的棉花，量測三軸尺寸並與網站結果比較。</p>
+</details></main>
+<script src="i18n.js?v=20261213-bilingual"></script>
+<script src="compensation.js?v=20261212-reference"></script>
+<script src="fill-lab.js?v=20261213-bilingual"></script><script src="remesh-preview.js?v=20261213-bilingual"></script><script src="pattern-rows.js?v=20261213-bilingual"></script><script src="craft-pattern.js?v=20261213-bilingual"></script><script src="remesh-ui.js?v=20261213-bilingual"></script></body></html>
