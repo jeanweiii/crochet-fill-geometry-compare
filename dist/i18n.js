@@ -176,12 +176,12 @@
     [/^織圖已生成。預定填充 (.+) g。$/, (_, mass) => `Pattern ready. Planned stuffing: ${mass} g.`],
     [/^(.+)。可調整針目間距或檢查網格後重試。$/, (_, reason) => `${reason.split('；').map(translate).join('; ')} Adjust stitch spacing or check the mesh, then retry.`],
     [/^(A｜原尺寸基準|B｜填充補償空殼)：(.+)$/, (_, group, reason) => `${translate(group)}: ${translate(reason)}`],
-    [/^記號(\d+)：在第(\d+)段看到「放記號(\d+)」時夾上，保留至該處的回接與收尾全部完成。$/, (_, marker, segment, placed) => `Marker ${marker}: Place it when you reach “place marker ${placed}” in segment ${segment}. Keep it until all attachments and finishing at this location are complete.`],
+    [/^記號(\d+)：在ROW R(\d+)看到「放記號(\d+)」時夾上，保留至該處的回接與收尾全部完成。$/, (_, marker, row, placed) => `Marker ${marker}: Place it when you reach “place marker ${placed}” in ROW R${row}. Keep it until all attachments and finishing at this location are complete.`],
     [/^記號(\d+) 與 記號(\d+) 接合，先保留記號，依原順序處理。$/, (_, a, b) => `Join marker ${a} to marker ${b}. Keep the markers and follow the original order.`],
     [/^記號(\d+) 與 記號(\d+) 接合。$/, (_, a, b) => `Join marker ${a} to marker ${b}.`],
     [/^(.+) 與 (.+) 接合，先保留記號，依原順序處理。$/, (_, a, b) => `Join ${translate(a)} to ${translate(b)}. Keep the markers and follow the original order.`],
     [/^(.+) 與 (.+) 接合。$/, (_, a, b) => `Join ${translate(a)} to ${translate(b)}.`],
-    [/^第(\d+)段：(.+)｜生成針目數：(.+)$/, (_, n, instruction, count) => `Segment ${n}: ${translate(instruction)} | Stitches created: ${translate(count)}`],
+    [/^ROW R(\d+)：(.+)｜生成針目數：(.+)$/, (_, n, instruction, count) => `ROW R${n}: ${translate(instruction)} | Stitches created: ${translate(count)}`],
     [/^步驟(\d+)：(.+)$/, (_, n, step) => `Step ${n}: ${translate(step)}`]
   ];
 
@@ -208,7 +208,7 @@
     [/第(\d+)個插入處：接下來的舊針目，掛線拉出一圈。/g, 'Insertion $1: Use the next existing stitch; yarn over and draw up a loop. '],
     [/第(\d+)個插入處：上一個插入處之後的下一個舊針目，掛線拉出一圈。/g, 'Insertion $1: Advance to the existing stitch after the last insertion; yarn over and draw up a loop. '],
     [/鉤針有 (\d+) 圈時，掛線拉過全部線圈，完成 1 針。/g, 'With $1 loops on the hook, yarn over and draw through all loops to complete 1 stitch. '],
-    [/記號(\d+) 標記位於 第(\d+)段，位置見該段的放記號提示。/g, 'Marker $1 is in segment $2; see that segment’s marker-placement note. '],
+    [/記號(\d+) 標記位於 ROW R(\d+)，位置見該段的放記號提示。/g, 'Marker $1 is in ROW R$2; see that row’s marker-placement note. '],
     [/([^ ]+) 找不到對應標記，需核對原始指令。/g, 'No matching label was found for $1; check the raw instruction. '],
     [/重複併針附帶定位，尚未確認各插入處；請核對原始指令。/g, 'A repeated decrease has an attachment with unconfirmed insertion points; check the raw instruction. '],
     [/整組複合指令附帶定位，需核對定位作用於哪個插入處。/g, 'A compound instruction has an attachment; check which insertion point it applies to. '],
@@ -241,7 +241,7 @@
 
   function translate(source) {
     source = String(source);
-    if (language !== 'en') return source.replace(/第(\d+)段/g, 'ROW R$1');
+    if (language !== 'en') return source;
     const trimmed = source.trim();
     if (!trimmed) return source;
     let result = english[trimmed];
@@ -255,7 +255,6 @@
       result = trimmed;
       for (const [pattern, replacement] of craftRules) result = result.replace(pattern, replacement);
     }
-    result = result.replace(/\b[Ss]egment (\d+)/g, 'ROW R$1').replace(/第(\d+)段/g, 'ROW R$1');
     result = result.replace(/\b1 path segments\b/g, '1 path segment').replace(/\b1 existing stitches\b/g, '1 existing stitch');
     return source.slice(0, source.indexOf(trimmed)) + result.trimEnd() + source.slice(source.indexOf(trimmed) + trimmed.length);
   }

@@ -41,7 +41,7 @@ function craftPattern(text, {magicRing = true} = {}) {
     sourceRows:[row.row], instruction:humanize(row.instruction),
     steps:row.steps.map(step => humanize(step)),
     notes:[...new Set(row.notes.filter(note => !/^(在此指令的針目放記號|指定插針位置為|短針 \d+ 針併一)/.test(note)).map(note => humanize(note)
-      .replace(/R(\d+)/g, (_, n) => '第' + displayRow(Number(n)) + '段')
+      .replace(/R(\d+)/g, (_, n) => 'ROW R' + displayRow(Number(n)))
       .replace(/ 的原始第 \d+ 段指令。/g, '，位置見該段的放記號提示。')))]}));
   if (magicCount) rows.unshift({row:1,sourceRows:[1,2],instruction:'MR ' + magicCount + 'sc',count:magicCount,
     steps:['魔術環內鉤 ' + magicCount + ' 個短針，再拉緊線尾。'],
@@ -56,15 +56,14 @@ function craftPatternText(text, options) {
     '以下是依操作順序排列的「段」，不保證每段是一整圈。',
     plan.magicRequested && !plan.magicCount ? '此起始段未通過魔術環轉譯條件，保留原鎖針。' : '', ''];
   for (const row of plan.rows) {
-    result.push('第' + row.row + '段：' + row.instruction + '｜生成針目數：' + (row.count ?? '需核對接針'));
+    result.push('ROW R' + row.row + '：' + row.instruction + '｜生成針目數：' + (row.count ?? '需核對接針'));
     row.steps.forEach((step,index) => result.push('  步驟' + (index+1) + '：' + step));
     for (const note of row.notes) result.push('  ' + note);
   }
   if (plan.sewing.length) result.push('', '收尾接合：', ...plan.sewing.map(([a,b]) => a + ' 與 ' + b + ' 接合。'));
   result.push('', '封口前填入本組指定重量。特殊接合與併針保留原始指令供核對；手作轉譯尚未經實物驗證。');
   const output = result.filter((line,i)=>line || result[i-1] !== '').join('\n');
-  const localized = typeof FillI18n !== 'undefined' ? FillI18n.translateLines(output) : output;
-  return localized.replace(/第(\d+)段/g, 'ROW R$1');
+  return typeof FillI18n !== 'undefined' ? FillI18n.translateLines(output) : output;
 }
 function renderCraftPattern(text, options) {
   const plan=craftPattern(text,options),wrapper=document.createElement('div');
@@ -85,7 +84,7 @@ function renderCraftPattern(text, options) {
   }
   wrapper.append(table);
   if(plan.markers.length){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='記號扣位置與用途';details.append(summary);
-    for(const mark of plan.markers){const p=document.createElement('p');p.textContent='記號'+mark.number+'：在第'+mark.row+'段看到「放記號'+mark.number+'」時夾上，保留至該處的回接與收尾全部完成。';details.append(p)}wrapper.append(details)}
+    for(const mark of plan.markers){const p=document.createElement('p');p.textContent='記號'+mark.number+'：在ROW R'+mark.row+'看到「放記號'+mark.number+'」時夾上，保留至該處的回接與收尾全部完成。';details.append(p)}wrapper.append(details)}
   if(plan.sewing.length){const title=document.createElement('h4');title.textContent='收尾接合';wrapper.append(title);for(const [a,b]of plan.sewing){const p=document.createElement('p');p.textContent=a+' 與 '+b+' 接合，先保留記號，依原順序處理。';wrapper.append(p)}}
   const guide=document.createElement('details'),summary=document.createElement('summary');summary.textContent='MR、併針與收尾說明';guide.append(summary);
   for(const text of ['MR（Magic ring，魔術環）：用可拉緊的線圈起針，依本組指定數量鉤短針，再拉線尾收緊。MR 5sc 是5針，不是一律6針。',

@@ -86,7 +86,7 @@
     let description = (policy.value === 'single' ? '全短針' : policy.value === 'prefer_sc' ? '短針優先' : '原針法') + ' · 針目間距 ' + result.stitchMm.toFixed(2) + ' mm · ' +
       result.traversals + ' 段編織路徑 · ' + result.faces + ' 個織面';
     const reviewRows = craftPattern(result.text, craftOptions).rows.filter(row => row.count === null);
-    if (reviewRows.length) description += ' · 特殊接針需核對：' + reviewRows.map(row => '第' + row.row + '段').join('、');
+    if (reviewRows.length) description += ' · 特殊接針需核對：' + reviewRows.map(row => 'ROW R' + row.row).join('、');
     uiText(details, description);
     const instructions = document.createElement('textarea');
     instructions.readOnly = true;
@@ -212,3 +212,4 @@
   stitch.addEventListener('input', refresh);
   refresh();
 })();
+
