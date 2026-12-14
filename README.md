@@ -2,12 +2,18 @@
 
 ## Windows 11 啟動
 
-1. 解壓縮整份 ZIP。電腦需有 Python 3。
-2. 進入 `CrochetFillLab`，雙擊 `Start-Windows.bat`。瀏覽器會開啟本機網站。
-3. 保持黑色視窗開啟。若瀏覽器沒有自動開啟，將視窗中的 `http://127.0.0.1:…/` 貼到瀏覽器。
-4. 用完後按 Ctrl+C 或關閉視窗。
+需要 Python 3 與支援 WebAssembly 的瀏覽器。解壓縮或下載完整專案後，以 `C:\Users\JW\Desktop\crochet` 為專案資料夾，在終端機執行：
 
-也可在 VS Code 選「檔案 → 開啟資料夾」，開啟 `CrochetFillLab`，再於終端機執行 `py -3 serve.py`。直接雙擊 HTML 會使瀏覽器限制 Web Worker 及 Wasm 載入。網站已附編譯好的引擎，可離線使用。
+```powershell
+cd C:\Users\JW\Desktop\crochet\dist
+python -m http.server 8000
+```
+
+接著在瀏覽器開啟 [http://localhost:8000/](http://localhost:8000/)。
+
+網站入口是 `dist/index.html`，所以必須先進入 `dist` 再啟動伺服器。若專案存放在其他位置，請將上面的路徑換成該專案的 `dist` 資料夾。保持終端機開啟；結束時按 Ctrl+C 停止伺服器。
+
+直接雙擊 HTML 會使瀏覽器限制 Web Worker 及 Wasm 載入，請透過上述本機 HTTP 網址開啟。網站已附編譯好的引擎。
 
 ## 試跑
 
